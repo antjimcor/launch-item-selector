@@ -34,3 +34,10 @@ All data is sample data. Filter, Order and the view switch on the launch page, a
 ## Built with
 
 [Lexicon Vanilla](https://github.com/liferay-design/lexicon-vanilla) 1.4.1. `tokens*.css`, `components.css` and `icons.js` are copied from the kit; the only change is one added rule in `components.css`, `.btn--borderless.is-active`. Styles specific to each prototype are in its page.
+
+## Image credits
+
+- **User avatar and Careers site:** [photo by Vishnu K R](https://unsplash.com/photos/35jrD_7GyzA), [Unsplash License](https://unsplash.com/license).
+- **Main Site:** [photo by Tyler Zhang](https://unsplash.com/photos/a5g-xGSBEM4), Unsplash License.
+- **Retail Store site:** [photo by David Knieradl](https://unsplash.com/photos/AOILM0Wy1dU), Unsplash License.
+- **Authors:** fictional people, generated with Google AI.
