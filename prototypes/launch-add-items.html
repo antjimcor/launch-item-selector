@@ -511,7 +511,7 @@
   $('lsClose').onclick = $('lsCancel').onclick = closeSel;
 
   $('lsAdd').onclick = function () {
-    var ids = picked(); inLaunch = inLaunch.concat(ids); closeSel(); launch();
+    var ids = picked(); inLaunch = inLaunch.concat(ids); launch(); closeSel();
     toast(plural(ids.length, 'item was', 'items were') + ' added to Halloween Campaign.');
   };
   $('lsClear').onclick = function () { sel = {}; render(); $('lsQ').focus(); };

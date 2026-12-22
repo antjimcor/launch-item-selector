@@ -1,19 +1,22 @@
-# Launches: add items from one Item Selector
+# Launches: two ways to add items
 
-HTML prototype for Liferay Launches. **Add** opens a single Item Selector that covers every item type, so people can fill a launch without reopening a menu for each type.
+HTML prototypes for Liferay Launches that compare two ways to add items to a launch.
+
+- **A: Item Selector.** Add opens one Item Selector with every type and a side navigation to switch between them.
+- **B: Dropdown First.** Add opens a menu of types. Each one opens an Item Selector for that type only, with no side navigation.
 
 ## Open it
 
 No build and no server. Clone or download the repository and open `index.html`.
 
-- `prototypes/launch-add-items.html`: empty launch
-- `prototypes/launch-add-items.html#open`: Item Selector already open
-- `prototypes/launch-add-items.html#filled`: launch that already has items
+- `prototypes/launch-add-options.html`: both options, with a bar on top to switch. Add `#a` or `#b` to open one of them, or `#a-filled` or `#b-filled` to start with items in the launch.
+- `prototypes/launch-add-items.html`: option A on its own. Add `#open` to start with the Item Selector open, or `#filled` to start with items in the launch.
 
 ## What it shows
 
-- **One selector, all types.** The side navigation switches between Content, Files, Objects, Pages, Navigation Menus and Fragments. The selection is kept across types, searches and filters, and can be reviewed under Selected.
-- **Location filter.** Content and Files filter by space; Pages, Navigation Menus and Fragments by site; Objects by scope. All groups spaces and sites separately, because they are sibling groups in DXP.
+- **One selector, all types (A).** The side navigation switches between Content, Files, Objects, Pages, Navigation Menus and Fragments. The selection is kept across types, searches and filters, and can be reviewed under Selected.
+- **One type at a time (B).** The title names the type, and the bar above the list holds only its location filter.
+- **Location filter.** Content and Files filter by space; Pages, Navigation Menus and Fragments by site; Objects by scope. All (option A) groups spaces and sites separately, because they are sibling groups in DXP.
 - **Search and selection.** In the selector the toolbar stays available while items are selected. In the launch table a selection switches the toolbar to its active state.
 - **Launch table.** Type, author, source, modified date and status, with row and bulk removal.
 
@@ -21,4 +24,4 @@ All data is sample data. Filter, Order and the view switch on the launch page, a
 
 ## Built with
 
-[Lexicon Vanilla](https://github.com/liferay-design/lexicon-vanilla) 1.4.1. `tokens*.css`, `components.css` and `icons.js` are copied from the kit; the only change is one added rule in `components.css`, `.btn--borderless.is-active`. Styles specific to this prototype are in the page itself.
+[Lexicon Vanilla](https://github.com/liferay-design/lexicon-vanilla) 1.4.1. `tokens*.css`, `components.css` and `icons.js` are copied from the kit; the only change is one added rule in `components.css`, `.btn--borderless.is-active`. Styles specific to each prototype are in its page.

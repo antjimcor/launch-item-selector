@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Launches: two ways to add items</title>
+
+  <!-- Lexicon kit — in this order -->
+  <script>(function(){
+    var S=['light','light-hc','dark','dark-hc'];
+    function apply(){try{
+      var r=document.documentElement;
+      var s=localStorage.getItem('vanilla-skin')||'light';
+      S.forEach(function(c){r.classList.remove(c);});
+      r.classList.add(S.indexOf(s)>-1?s:'light');
+    }catch(e){}}
+    apply();
+    window.addEventListener('pageshow',apply);
+  })()</script>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../tokens-high-contrast.css">
+  <link rel="stylesheet" href="../tokens-dark.css">
+  <link rel="stylesheet" href="../components.css">
+  <script src="../icons.js"></script>
+
+  <style>
+    /* Page composition. Tokens only. */
+    body { margin: 0; font-family: var(--font-family-base); background: var(--color-white); color: var(--color-dark); }
+    [hidden] { display: none !important; }
+
+    /* Prototype bar: switches between the two options. Not part of the product */
+    .proto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-3) var(--spacing-5); padding: var(--spacing-3) var(--spacing-7); background: var(--color-light); border-bottom: 1px solid var(--color-secondary-l2); font-size: var(--font-size-sm); }
+    .proto p { margin: 0; }
+    .proto .btn.is-active { background: var(--color-primary-l3); border-color: var(--color-primary); color: var(--color-primary); }
+
+    /* Launch page (from the Launches Discovery file in Figma) */
+    .launch-header { display: flex; align-items: center; gap: var(--spacing-4); padding: var(--spacing-4) var(--spacing-7); border-bottom: 1px solid var(--color-secondary-l3); }
+    .launch-header h1 { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); }
+    .launch-header { flex-wrap: wrap; }
+    .launch-header__actions { margin-left: auto; display: flex; align-items: center; gap: var(--spacing-3); }
+    /* Page menus: kit .dropdown anchored to its trigger */
+    .lp-menu { position: relative; display: inline-flex; }
+    .lp-menu > .dropdown { position: absolute; top: calc(100% + var(--spacing-2)); right: 0; z-index: 30; display: none; }
+    .lp-menu.is-open > .dropdown { display: block; }
+    .lp-menu .dropdown__item .lexicon-icon { color: var(--color-secondary); }
+    .lp-menu .dropdown:focus { outline: 0; }
+    /* The menu of the empty state is centred under its button, and opens upwards when there is no room below */
+    #emptyMenu > .dropdown { right: auto; left: 50%; transform: translateX(-50%); text-align: left; }
+    .lp-menu.is-up > .dropdown { top: auto; bottom: calc(100% + var(--spacing-2)); }
+    #rowMenu { position: fixed; z-index: 40; }
+    /* Launch items table (Figma 24320-4829): outlined FDS table, column dividers, link titles */
+    .lp-table td { border-left: 1px solid var(--color-secondary-l2); white-space: nowrap; }
+    .lp-table td:first-child { border-left: 0; }
+    /* Figma: the data set table sits in a 1px secondary-l2 outline with rounded-lg corners */
+    .lp-scroll { overflow-x: auto; border: 1px solid var(--color-secondary-l2); border-radius: var(--rounded-lg); }
+    .lp-scroll .lp-table { border: 0; border-radius: 0; }
+    .management-toolbar__results-clear:disabled { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
+    .lp-empty-row td { text-align: center; color: var(--color-secondary); padding: var(--spacing-7) var(--spacing-5); }
+    .lp-table td.lp-title { white-space: normal; width: 32%; min-width: calc(var(--spacing-10) * 4); }
+    .lp-table .fds-title a { color: var(--color-dark); text-decoration: underline; overflow-wrap: anywhere; }
+    .lp-table .fds-title a:hover { color: var(--color-primary); }
+    .lp-table .fds-title a:focus-visible { outline: 0; box-shadow: var(--focus-ring); border-radius: var(--rounded-sm); }
+    .lp-person { display: inline-flex; align-items: center; gap: var(--spacing-3); }
+    .lp-table th.lp-cell-action, .lp-table td.lp-cell-action { width: var(--spacing-8); padding: 0 var(--spacing-3); text-align: center; }
+    .launch-list .pagination { margin-top: var(--spacing-5); }
+    .launch-content { padding: var(--spacing-7); }
+    /* Figma: the page's management toolbar has a bottom outline */
+    .launch-toolbar { border-bottom: 1px solid var(--color-secondary-l3); }
+    .launch-user { padding: 0; width: auto; height: auto; }
+    /* The colour illustration carries its own shape: no kit circle behind it */
+    .empty-state__media:has(img) { background: none; border-radius: 0; }
+
+    /* Item Selector */
+    .ls-modal { max-width: calc(var(--spacing-10) * 23); width: 100%; height: calc(100vh - var(--spacing-10) * 2); max-height: calc(var(--spacing-10) * 16); display: flex; flex-direction: column; }
+    .ls-modal:focus { outline: 0; }
+    /* One type: no side navigation, so the dialog is narrower by the width of the rail */
+    .ls-modal.is-single { max-width: calc(var(--spacing-10) * 18); }
+    .ls-modal .modal__body { padding: 0; display: flex; flex: 1 1 auto; min-height: 0; }
+    .ls-rail { width: calc(var(--spacing-10) * 5); flex-shrink: 0; background: var(--color-light-l1); padding: var(--spacing-4) 0; overflow-y: auto; }
+    .ls-rail .vert-nav__item:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+    .ls-rail .vert-nav__item > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .ls-rail .vert-nav__section + .vert-nav__list { margin-bottom: var(--spacing-4); }
+    .ls-rail .badge { flex-shrink: 0; }
+
+    .ls-panel { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+    /* Breadcrumb bar above the FDS block, as in the kit's Item Selector */
+    .ls-crumbs { padding: var(--spacing-5) var(--spacing-6) var(--spacing-4); border-bottom: 1px solid var(--color-secondary-l3); flex-shrink: 0; display: flex; align-items: center; gap: var(--spacing-4); flex-wrap: wrap; }
+    .ls-toolbar { flex-shrink: 0; }
+
+    /* Location switcher: same trigger as the kit's Item Selector context switcher */
+    .js-picker { position: relative; }
+    .js-picker .dropdown { position: absolute; top: calc(100% + var(--spacing-2)); left: 0; z-index: 30; display: none; min-width: calc(var(--spacing-10) * 5); }
+    .js-picker.is-open .dropdown { display: block; }
+    .ls-ctx { display: inline-flex; align-items: center; gap: var(--spacing-2); background: transparent; border: 0; cursor: pointer; font: inherit; font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); color: inherit; padding: 1px var(--spacing-2); margin: -1px calc(-1 * var(--spacing-2)); border-radius: var(--rounded-sm); }
+    .ls-ctx:hover { background: var(--color-light-l1); }
+    .ls-ctx:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+    .ls-ctx .lexicon-icon { color: var(--color-secondary); flex-shrink: 0; }
+    .dropdown__item .dropdown__item-meta { margin-left: auto; }
+
+    /* FDS content: framed table, then pagination at the bottom */
+    /* The table runs edge to edge in the selector, outlined top and bottom only */
+    .ls-scroll { flex: 1 1 auto; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+    .ls-scroll > * { flex-shrink: 0; }
+    .ls-scroll .ls-table { border-width: 1px 0; border-radius: 0; }
+    .ls-scroll .ls-table th:first-child, .ls-scroll .ls-table td:first-child { padding-left: var(--spacing-6); }
+    .ls-pagination { padding: var(--spacing-5) var(--spacing-6) var(--spacing-6); margin-top: auto; }
+    .ls-empty { margin: var(--spacing-9) auto; }
+    /* Sortable headers: order-arrow when sortable, order-arrow-up/down when sorted */
+    .fds-sort { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+    .fds-sort .lexicon-icon { width: var(--spacing-5); height: var(--spacing-5); flex-shrink: 0; }
+    .fds-sort:focus-visible { outline: 0; box-shadow: var(--focus-ring); border-radius: var(--rounded-sm); }
+    /* Card view, as fragments show in DXP */
+    .ls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--spacing-10) * 4), 1fr)); gap: var(--spacing-5); padding: var(--spacing-5) var(--spacing-6) 0; }
+    .ls-card { cursor: pointer; }
+    .ls-card:hover:not(.is-off) { border-color: var(--color-primary-l1); }
+    .ls-card.is-off { cursor: default; }
+    .ls-card .card__select { top: var(--spacing-4); left: var(--spacing-4); }
+    .ls-card .card__media { position: relative; }
+    .ls-card .card__media > .lexicon-icon { width: var(--spacing-9); height: var(--spacing-9); }
+    .ls-card__sticker { position: absolute; left: var(--spacing-4); bottom: var(--spacing-4); }
+    .ls-card .card__title { text-decoration: none; overflow-wrap: anywhere; }
+    .ls-card .card__subtitle { font-size: var(--font-size-sm); }
+    .ls-crumbs .cms-breadcrumb__item { font-size: var(--font-size-lg); }
+    .ls-crumbs .ls-ctx { color: var(--color-dark); }
+    #viewPicker, #ctxPicker { min-width: 0; }
+    .ls-card .card__media .ls-card__sticker .lexicon-icon { width: 50%; height: 50%; }
+    #viewPicker .dropdown { left: auto; right: 0; min-width: calc(var(--spacing-10) * 3); }
+    /* FDS table (Figma: Remote Export, Table and Pagination). 14px, header with column dividers,
+       white rows split by a line, semibold title, 16px icons. */
+    .fds-table { font-size: var(--font-size-base); line-height: var(--line-height-base); border-color: var(--color-secondary-l2); }
+    .fds-table th { height: var(--spacing-10); padding: 0 var(--spacing-5); font-weight: var(--font-weight-bold); color: var(--color-secondary);
+      border-bottom: 1px solid var(--color-secondary-l2); border-left: 1px solid var(--color-secondary-l2); white-space: nowrap; }
+    .fds-table th:first-child { border-left: 0; }
+    .fds-table td { padding: var(--spacing-4) var(--spacing-5); border-bottom: 1px solid var(--color-secondary-l2); color: var(--color-dark); vertical-align: middle; }
+    .fds-table .table__cell--gutter { width: var(--spacing-8); padding: 0 var(--spacing-5); }
+    .fds-table tbody tr, .fds-table tbody tr:nth-child(even) { background: var(--color-white); }
+    .fds-table tbody tr:hover:not(.is-off) { background: var(--color-light-l1); }
+    .fds-table tbody tr.is-selected, .fds-table tbody tr.is-selected:nth-child(even) { background: var(--color-primary-l3); }
+    .fds-title { display: flex; align-items: center; gap: var(--spacing-3); min-width: 0; }
+    .fds-title .lexicon-icon { width: var(--spacing-5); height: var(--spacing-5); color: var(--color-secondary); flex-shrink: 0; }
+    .fds-title__name { display: block; font-weight: var(--font-weight-bold); color: var(--color-dark); overflow-wrap: anywhere; }
+    .fds-title__sub { display: block; font-size: var(--font-size-sm); color: var(--color-secondary); }
+    .fds-table tr.is-off .fds-title__name, .fds-table tr.is-off td { color: var(--color-secondary); }
+    .ls-row-note { white-space: nowrap; }
+    .ls-table tbody tr { cursor: pointer; }
+    .ls-table tbody tr.is-off { cursor: default; }
+
+    .ls-footer-info { margin-right: auto; font-size: var(--font-size-sm); color: var(--color-secondary); display: flex; align-items: center; gap: var(--spacing-4); }
+    /* With a selection the footer takes the kit selector's active treatment */
+    .modal__footer.is-active-selection { background: var(--color-primary-l3); border-top-color: var(--color-primary); }
+    .modal__footer.is-active-selection .ls-footer-info { color: var(--color-dark); }
+    .ls-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .ls-toast { position: fixed; left: var(--spacing-6); bottom: var(--spacing-6); z-index: 2000; box-shadow: var(--shadow-lg); }
+
+    @media (max-width: 767px) {
+      .ls-modal { height: 100vh; max-height: none; border-radius: 0; }
+      .ls-modal .modal__body { flex-direction: column; }
+      .ls-rail { width: auto; padding: var(--spacing-3) 0; display: flex; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--color-secondary-l3); }
+      .ls-rail .vert-nav__section { display: none; }
+      .ls-rail .vert-nav__list { display: flex; margin: 0; }
+      .ls-rail .vert-nav__item { white-space: nowrap; }
+      .ls-hide-sm { display: none; }
+      #lpBulkRemove .lp-btn-text { display: none; }
+      .launch-content, .launch-header, .proto { padding-left: var(--spacing-5); padding-right: var(--spacing-5); }
+    }
+  </style>
+</head>
+<body>
+<aside class="proto" aria-label="Prototype options">
+  <div class="btn-group" id="protoOptions" role="group" aria-label="Way to add items">
+    <button class="btn btn--secondary btn--sm" type="button" data-way="a">A: Item Selector</button>
+    <button class="btn btn--secondary btn--sm" type="button" data-way="b">B: Dropdown First</button>
+  </div>
+  <p id="protoText"></p>
+</aside>
+<div class="control-menu">
+  <div class="control-menu__left"><div class="control-menu__btns">
+    <button class="control-menu__btn" type="button" aria-label="Toggle product menu"><svg class="lexicon-icon"><use href="#product-menu-closed"></use></svg></button>
+    <button class="control-menu__btn" type="button" aria-label="Go back"><svg class="lexicon-icon"><use href="#angle-left"></use></svg></button>
+  </div><span class="control-menu__title">Halloween Campaign</span></div>
+  <div class="control-menu__right"><button class="control-menu__btn" type="button" aria-label="Global navigation"><svg class="lexicon-icon"><use href="#grid"></use></svg></button>
+    <button class="control-menu__btn launch-user" type="button" aria-label="User menu" aria-haspopup="menu"><span class="control-menu__avatar"><img src="img/launch-user.png" alt=""></span></button></div>
+</div>
+<header class="launch-header"><h1>Halloween Campaign</h1><span class="label label--secondary">Draft</span>
+  <div class="launch-header__actions">
+    <button class="btn btn--secondary btn--sm" id="previewBtn" type="button" disabled>Preview</button>
+    <div class="lp-menu">
+      <div class="btn-group"><button class="btn btn--primary btn--sm" id="publishBtn" type="button" disabled>Publish</button><button class="btn btn--primary btn--sm btn--icon" id="publishMore" type="button" data-menu aria-haspopup="menu" aria-expanded="false" aria-label="More publish options" disabled><svg class="lexicon-icon"><use href="#caret-bottom"></use></svg></button></div>
+      <ul class="dropdown" role="menu"><li><button class="dropdown__item" role="menuitem" type="button"><svg class="lexicon-icon dropdown__item-icon"><use href="#date-time"></use></svg>Schedule</button></li></ul>
+    </div>
+    <div class="lp-menu">
+      <button class="btn btn--borderless btn--sm btn--icon" type="button" data-menu aria-haspopup="menu" aria-expanded="false" aria-label="Launch actions"><svg class="lexicon-icon"><use href="#ellipsis-v"></use></svg></button>
+      <ul class="dropdown" role="menu">
+        <li><button class="dropdown__item" role="menuitem" type="button"><svg class="lexicon-icon dropdown__item-icon"><use href="#pencil"></use></svg>Edit</button></li>
+        <li><button class="dropdown__item" role="menuitem" type="button"><svg class="lexicon-icon dropdown__item-icon"><use href="#copy"></use></svg>Duplicate</button></li>
+        <li class="dropdown__divider" role="separator"></li>
+        <li><button class="dropdown__item" role="menuitem" type="button"><svg class="lexicon-icon dropdown__item-icon"><use href="#trash"></use></svg>Delete</button></li>
+      </ul>
+    </div>
+  </div>
+</header>
+<div class="management-toolbar launch-toolbar" id="lpToolbar"><div class="management-toolbar__bar">
+  <label class="checkbox"><input type="checkbox" class="checkbox__input" id="launchAll" aria-label="Select all items" disabled><span class="checkbox__box"><svg class="checkbox__icon checkbox__icon--check"><use href="#check-small"></use></svg><svg class="checkbox__icon checkbox__icon--hr"><use href="#hr"></use></svg></span></label>
+  <span class="management-toolbar__count" id="lpCount" hidden></span>
+  <button class="btn btn--borderless btn--sm" id="lpClear" type="button" hidden>Clear</button>
+  <button class="btn btn--borderless btn--sm" id="lpSelectAll" type="button" hidden>Select All</button>
+  <div class="management-toolbar__spacer" id="lpSpacer" hidden></div>
+  <button class="btn btn--borderless btn--sm" id="lpBulkRemove" type="button" aria-label="Remove from Launch" hidden><svg class="lexicon-icon"><use href="#times-circle"></use></svg><span class="lp-btn-text">Remove from Launch</span></button>
+  <span id="lpDefault" style="display: contents">
+  <button class="btn btn--borderless btn--sm" type="button"><svg class="lexicon-icon"><use href="#filter"></use></svg>Filter<svg class="lexicon-icon"><use href="#caret-bottom"></use></svg></button>
+  <button class="btn btn--borderless btn--sm" type="button"><svg class="lexicon-icon"><use href="#order-list-down"></use></svg>Order<svg class="lexicon-icon"><use href="#caret-bottom"></use></svg></button>
+  <div class="management-toolbar__search"><div class="search"><input class="input__field search__field" id="lpQ" type="search" autocomplete="off" placeholder="Search" aria-label="Search items in this launch"><button class="search__submit" aria-label="Search" type="button"><svg class="lexicon-icon"><use href="#search"></use></svg></button></div></div>
+  <button class="btn btn--borderless btn--sm btn--icon" type="button" aria-label="Switch view"><svg class="lexicon-icon"><use href="#list"></use></svg></button>
+  <div class="lp-menu" id="topMenu"><button class="btn btn--secondary btn--sm" id="addTop" type="button" data-add>Add</button><ul class="dropdown" role="menu" tabindex="-1" aria-label="Add to launch"></ul></div>
+  </span>
+</div>
+<div class="management-toolbar__results" id="lpResults" role="status" hidden></div></div>
+
+<main class="launch-content">
+  <div class="empty-state" id="launchEmpty">
+    <div class="empty-state__media"><img src="../illustrations/illustration-satellite-color.svg" alt=""></div>
+    <h2 class="empty-state__title">No items yet</h2>
+    <p class="empty-state__text">Add items to publish them together in this launch.</p>
+    <div class="lp-menu" id="emptyMenu"><button class="btn btn--secondary btn--sm" id="addEmpty" type="button" data-add>Add</button><ul class="dropdown" role="menu" tabindex="-1" aria-label="Add to launch"></ul></div>
+  </div>
+  <div class="launch-list" id="launchList" hidden>
+    <div class="lp-scroll"><table class="table fds-table lp-table"><thead><tr>
+      <th class="table__cell--gutter"><label class="checkbox"><input type="checkbox" class="checkbox__input" id="lpAll" aria-label="Select all items"><span class="checkbox__box"><svg class="checkbox__icon checkbox__icon--check"><use href="#check-small"></use></svg><svg class="checkbox__icon checkbox__icon--hr"><use href="#hr"></use></svg></span></label></th>
+      <th>Title</th><th>Type</th><th class="ls-hide-sm">Author</th><th class="ls-hide-sm">Source</th><th class="ls-hide-sm">Modified Date</th><th>Status</th>
+      <th class="lp-cell-action"><button class="btn btn--borderless btn--sm btn--icon" type="button" aria-label="Manage columns"><svg class="lexicon-icon"><use href="#caret-bottom"></use></svg></button></th>
+    </tr></thead><tbody id="launchRows"></tbody></table></div>
+    <nav class="pagination" aria-label="Pagination">
+      <button class="pagination__size btn btn--borderless btn--sm" type="button">20 Items <svg class="lexicon-icon"><use href="#caret-bottom"></use></svg></button>
+      <span class="pagination__summary" id="launchSummary"></span>
+      <ul class="pagination__pages">
+        <li><button class="pagination__btn" type="button" aria-label="Previous" disabled><svg class="lexicon-icon"><use href="#angle-left"></use></svg></button></li>
+        <li><button class="pagination__btn is-active" type="button" aria-current="page">1</button></li>
+        <li><button class="pagination__btn" type="button" aria-label="Next" disabled><svg class="lexicon-icon"><use href="#angle-right"></use></svg></button></li>
+      </ul>
+    </nav>
+  </div>
+  <ul class="dropdown" role="menu" id="rowMenu" aria-label="Item actions" hidden>
+    <li><button class="dropdown__item" role="menuitem" type="button" data-row="view"><svg class="lexicon-icon dropdown__item-icon"><use href="#view"></use></svg>View</button></li>
+    <li class="dropdown__divider" role="separator"></li>
+    <li><button class="dropdown__item" role="menuitem" type="button" data-row="remove"><svg class="lexicon-icon dropdown__item-icon"><use href="#times-circle"></use></svg>Remove from Launch</button></li>
+  </ul>
+</main>
+
+<!-- The Item Selector -->
+<div class="modal-overlay" id="overlay" hidden>
+  <div class="modal ls-modal" id="lsDialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lsTitle">
+    <header class="modal__header">
+      <h2 class="modal__title" id="lsTitle">Add to Halloween Campaign</h2>
+      <button class="btn btn--borderless btn--sm btn--icon modal__close" id="lsClose" type="button" aria-label="Close"><svg class="lexicon-icon"><use href="#times"></use></svg></button>
+    </header>
+    <div class="modal__body">
+      <nav class="vert-nav ls-rail" id="rail" aria-label="Types"></nav>
+      <div class="ls-panel">
+        <div class="ls-crumbs" id="lsCrumbs"></div>
+        <div class="management-toolbar ls-toolbar" id="lsToolbar">
+          <div class="management-toolbar__bar">
+            <div id="lsFilters" style="display: contents"></div>
+            <div class="management-toolbar__search" id="lsSearch"><div class="search"><input class="input__field search__field" id="lsQ" type="search" autocomplete="off" placeholder="Search" aria-label="Search"><button class="search__clear" id="lsQClear" type="button" aria-label="Clear search" hidden><svg class="lexicon-icon"><use href="#times-circle-full"></use></svg></button><button class="search__submit" type="button" tabindex="-1" aria-hidden="true"><svg class="lexicon-icon"><use href="#search"></use></svg></button></div></div>
+            <div id="lsView" style="display: contents"></div>
+          </div>
+          <div class="management-toolbar__results" id="lsResults" role="status" hidden></div>
+        </div>
+        <div class="ls-scroll" id="lsScroll"></div>
+      </div>
+    </div>
+    <footer class="modal__footer" id="lsFooter">
+      <div class="ls-footer-info"><span id="lsSelInfo" aria-live="polite"></span><button class="btn btn--link btn--sm" id="lsClear" type="button" hidden>Clear Selection</button></div>
+      <button class="btn btn--secondary" id="lsCancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="lsAdd" type="button" disabled>Add</button>
+    </footer>
+  </div>
+</div>
+
+<div class="ls-toast alert alert--toast alert--success" id="toast" role="status" hidden>
+  <div class="alert__content"><svg class="lexicon-icon"><use href="#check-circle-full"></use></svg><p class="alert__text"><strong>Success:</strong> <span id="toastText"></span></p></div>
+  <button class="btn btn--borderless btn--sm btn--icon alert__close" id="toastClose" type="button" aria-label="Close"><svg class="lexicon-icon"><use href="#times"></use></svg></button>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var fold = function (s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  var svg = function (n, c) { return '<svg class="lexicon-icon ' + (c || '') + '" aria-hidden="true"><use href="#' + n + '"></use></svg>'; };
+  var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
+
+  // ── Sample data ──
+  // Content and files live in spaces. Objects are scoped to the company or to a site.
+  // Pages, menus and fragments live in sites. Each type shows the columns that help to pick it.
+  var TYPES = [
+    { id: 'content', name: 'Content', group: 'Content', icon: 'web-content', where: 'space', sticker: 'primary', extra: 'Structure' },
+    { id: 'files', name: 'Files', group: 'Content', icon: 'documents-and-media', where: 'space', sticker: 'info', extra: 'File Type' },
+    { id: 'objects', name: 'Objects', group: 'Content', icon: 'braces', where: 'scope', sticker: 'primary', extra: 'Object' },
+    { id: 'pages', name: 'Pages', group: 'Site Builder', icon: 'page', where: 'site', sticker: 'info' },
+    { id: 'menus', name: 'Navigation Menus', group: 'Site Builder', icon: 'list-ul', where: 'site', sticker: 'info' },
+    { id: 'fragments', name: 'Fragments', group: 'Design', icon: 'code', where: 'site', sticker: 'success', extra: 'Fragment Set' }
+  ];
+  var GROUPS = ['Content', 'Site Builder', 'Design'];
+  var TYPE = {}; TYPES.forEach(function (t) { TYPE[t.id] = t; });
+  var SPACES = ['Marketing', 'Brand Assets', 'Global'];
+  var SITES = ['Main Site', 'Retail Store', 'Careers'];
+  var COMPANY = 'Company';
+  var STAGING = { Careers: true };
+  var LOC_HEAD = { space: 'Space', site: 'Site', scope: 'Scope', any: 'Location' };
+  var ITEMS = [];
+  // r = [title, modified, extra, icon]: extra fills the type's own column (structure, file type, object, fragment set)
+  function add(type, loc, rows) { rows.forEach(function (r) { ITEMS.push({ id: type + '-' + ITEMS.length, type: type, title: r[0], mod: r[1], extra: r[2] || '', icon: r[3], loc: loc }); }); }
+  // Asset icons and colours as the CMS draws them (site-cms-site-initializer + frontend-theme-cms):
+  // Content by structure: Basic Web Content forms/secondary, Blog blogs/green, custom structures web-content/blue-l1.
+  // Files by MIME type (file-icon-color-N): PDF purple-l1, image/audio/video red-l1, spreadsheet teal-l1,
+  // presentation orange-l1, text/Word cyan-l1, code pink-l1, compressed and other gray-600 (secondary).
+  var FILE_COLOR = { 'document-vector': '--purple-l1', 'document-image': '--red-l1', 'document-multimedia': '--red-l1', 'document-table': '--teal-l1', 'document-presentation': '--orange-l1', 'document-text': '--cyan-l1', 'document-code': '--pink-l1' };
+  function look(it) {
+    if (it.type === 'content') {
+      if (it.extra === 'Basic Web Content') return { icon: 'forms', color: '--color-secondary' };
+      if (it.extra === 'Blog') return { icon: 'blogs', color: '--green' };
+      return { icon: 'web-content', color: '--blue-l1' };
+    }
+    if (it.type === 'files') return { icon: it.icon || 'document-default', color: FILE_COLOR[it.icon] || '--color-secondary' };
+    return { icon: it.icon || TYPE[it.type].icon, color: '--color-secondary' };
+  }
+  function assetIcon(it) { var l = look(it); return svg(l.icon).replace('<svg ', '<svg style="color: var(' + l.color + ');" '); }
+  // Content: Basic Web Content, Blog and custom content structures (Event, FAQ, Recipe)
+  add('content', 'Marketing', [['Halloween Hero Banner', 'Oct 14', 'Basic Web Content'], ['Costume Guide 2026', 'Oct 12', 'Blog', 'blogs'], ['Trick or Treat FAQ', 'Oct 10', 'FAQ'], ['Spooky Deals Announcement', 'Oct 9', 'Basic Web Content'], ['Haunted House Night', 'Oct 8', 'Event'], ['Behind the Costumes', 'Oct 2', 'Blog', 'blogs']]);
+  add('content', 'Brand Assets', [['Pumpkin Spice Latte', 'Sep 30', 'Recipe']]);
+  add('content', 'Global', [['Store Hours for Halloween', 'Oct 13', 'Basic Web Content'], ['Privacy Notice', 'Aug 21', 'Basic Web Content']]);
+  // Files: Basic Document, External Video, and custom file structures (Marketing Banner, Contract)
+  add('files', 'Marketing', [['costume-catalog.pdf', 'Oct 11', 'Basic Document', 'document-vector'], ['spooky-promo.mp4', 'Oct 7', 'Basic Document', 'document-multimedia'], ['Halloween Teaser', 'Oct 6', 'External Video', 'document-multimedia'], ['halloween-budget.xlsx', 'Oct 5', 'Basic Document', 'document-table'], ['campaign-kickoff.pptx', 'Sep 29', 'Basic Document', 'document-presentation']]);
+  add('files', 'Brand Assets', [['halloween-hero.jpg', 'Oct 14', 'Marketing Banner', 'document-image'], ['pumpkin-banner.png', 'Oct 6', 'Marketing Banner', 'document-image'], ['halloween-logo.svg', 'Sep 28', 'Basic Document', 'document-image'], ['press-kit.zip', 'Sep 26', 'Basic Document', 'document-compressed'], ['countdown-widget.html', 'Sep 24', 'Basic Document', 'document-code']]);
+  add('files', 'Global', [['store-map.pdf', 'Jul 3', 'Basic Document', 'document-vector'], ['seasonal-staff-contract.docx', 'Sep 20', 'Contract', 'document-text']]);
+  add('objects', 'Main Site', [['BOO20', 'Oct 12', 'Coupon'], ['TRICK10', 'Oct 12', 'Coupon'], ['Haunted Night', 'Oct 5', 'Event']]);
+  add('objects', COMPANY, [['Madrid Centro', 'Sep 15', 'Store Location'], ['Seasonal Return Policy', 'Sep 2', 'Policy']]);
+  add('pages', 'Main Site', [['Halloween Landing', 'Oct 14'], ['Costume Shop', 'Oct 13'], ['Halloween Events', 'Oct 11'], ['Halloween FAQ', 'Oct 10']]);
+  add('pages', 'Retail Store', [['Store Locator', 'Oct 9'], ['Halloween Offers', 'Oct 8']]);
+  add('pages', 'Careers', [['Join Our Seasonal Team', 'Oct 4']]);
+  add('menus', 'Main Site', [['Main Menu', 'Oct 13'], ['Footer Menu', 'Sep 2'], ['Halloween Menu', 'Oct 12']]);
+  add('menus', 'Retail Store', [['Store Menu', 'Oct 1']]);
+  add('fragments', 'Main Site', [['Countdown Banner', 'Oct 12', 'Halloween Kit'], ['Costume Card', 'Oct 11', 'Halloween Kit'], ['Promo Hero', 'Oct 3', 'Marketing Kit']]);
+  add('fragments', 'Retail Store', [['Event List', 'Oct 7', 'Store Kit']]);
+  var BY_ID = {}; ITEMS.forEach(function (it) { BY_ID[it.id] = it; });
+
+  // ── State ──
+  var LIMIT = 1000;
+  var inLaunch = [];                 // ids already in the launch, in the order they were added
+  var sel = {};                      // ids picked in this session of the selector
+  var view = 'all';                  // 'all' | type id | 'selected'
+  var START = { space: 'All Spaces', site: 'All Sites', scope: 'All Scopes', any: 'All Locations' };
+  var ctx = Object.assign({}, START);
+  var single = false;                // true when the selector was opened for one type
+  var q = '', opener = null, status = 'all', order = 'modified', mode = 'table', sub = 'all';
+  var STATUS = [['all', 'All'], ['free', 'Available to Add'], ['added', 'In This Launch']];
+  var ORDER = [['modified', 'Modified'], ['title', 'Title']];
+  var MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  var when = function (it) { var p = it.mod.split(' '); return MONTHS.indexOf(p[0]) * 40 + +p[1]; };
+
+  var picked = function () { return Object.keys(sel).filter(function (k) { return sel[k]; }); };
+  var where = function () { return TYPE[view] ? TYPE[view].where : 'any'; };
+  function blocked(it) {
+    if (inLaunch.indexOf(it.id) > -1) return 'In This Launch';
+    if (STAGING[it.loc]) return 'Staging Is On';
+    return '';
+  }
+  function visible() {
+    var w = where(), c = ctx[w], s = fold(q.trim());
+    return ITEMS.filter(function (it) {
+      if (view === 'selected') { if (!sel[it.id]) return false; }
+      else if (view !== 'all' && it.type !== view) return false;
+      if (view !== 'selected' && c !== START[w] && it.loc !== c) return false;
+      if (status === 'free' && blocked(it)) return false;
+      if (status === 'added' && inLaunch.indexOf(it.id) < 0) return false;
+      if (sub !== 'all' && it.extra !== sub) return false;
+      return !s || fold(it.title + ' ' + (TYPE[it.type].extra ? it.extra : '')).indexOf(s) > -1;
+    }).sort(function (a, b) { return order === 'title' ? a.title.localeCompare(b.title) : when(b) - when(a); });
+  }
+
+  // ── Rail: every type at once, with how many of each are picked ──
+  function rail() {
+    var count = function (id) { return picked().filter(function (k) { return BY_ID[k].type === id; }).length; };
+    var item = function (id, name, icon, n) {
+      var on = view === id;
+      return '<li class="vert-nav__item' + (on ? ' is-active' : '') + '" data-view="' + id + '" role="button" tabindex="0" aria-pressed="' + on + '"' +
+        (n ? ' aria-label="' + esc(name) + ', ' + n + ' selected"' : '') + '>' + svg(icon, 'vert-nav__icon') + '<span>' + esc(name) + '</span>' +
+        (n ? '<span class="badge badge--primary" aria-hidden="true">' + n + '</span>' : '') + '</li>';
+    };
+    var groups = GROUPS.map(function (g) {
+      return '<h3 class="vert-nav__section">' + g + '</h3><ul class="vert-nav__list">' + TYPES.filter(function (t) { return t.group === g; }).map(function (t) { return item(t.id, t.name, t.icon, count(t.id)); }).join('') + '</ul>';
+    }).join('');
+    $('rail').innerHTML = '<ul class="vert-nav__list">' + item('all', 'All', 'sheets', 0) + '</ul>' + groups +
+      '<h3 class="vert-nav__section">Your Selection</h3><ul class="vert-nav__list">' + item('selected', 'Selected', 'check-circle', picked().length) + '</ul>';
+  }
+
+  // ── Location switcher, as the root crumb of the kit's CMS breadcrumb ──
+  // With one type (option B) the title names it, so the bar holds only the location
+  function crumbs() {
+    if (view === 'selected') { $('lsCrumbs').innerHTML = '<ol class="cms-breadcrumb"><li class="cms-breadcrumb__item" aria-current="page"><span>Selected</span></li></ol>'; return; }
+    var w = where(), opts = w === 'space' ? [[START.space]].concat(SPACES.map(function (s) { return [s]; }))
+      : w === 'site' ? [[START.site]].concat(SITES.map(function (s) { return [s, STAGING[s] ? 'Staging is on' : '']; }))
+      : w === 'scope' ? [[START.scope], [COMPANY]].concat(SITES.map(function (s) { return [s, STAGING[s] ? 'Site, staging is on' : 'Site']; }))
+      // Spaces and sites are sibling groups in DXP (a space connects to sites, it does not live inside one): one filter, two groups
+      : [[START.any], [COMPANY], ['#', 'Spaces']].concat(SPACES.map(function (s) { return [s]; }), [['#', 'Sites']], SITES.map(function (s) { return [s, STAGING[s] ? 'Staging is on' : '']; }));
+    var name = view === 'all' ? 'All' : TYPE[view].name;
+    $('lsCrumbs').innerHTML = '<ol class="cms-breadcrumb"><li class="cms-breadcrumb__item"><div class="picker js-picker" id="ctxPicker"><button type="button" class="ls-ctx" aria-haspopup="listbox" aria-expanded="false" aria-label="' + LOC_HEAD[w] + ': ' + esc(ctx[w]) + '. Change">' +
+      '<span>' + esc(ctx[w]) + '</span>' + svg('caret-bottom') + '</button>' +
+      '<ul class="dropdown" role="listbox" aria-label="' + LOC_HEAD[w] + '">' + opts.map(function (o) {
+        if (o[0] === '#') return '<li class="dropdown__divider" role="separator"></li><li class="dropdown__group-title" role="presentation">' + esc(o[1]) + '</li>';
+        var on = o[0] === ctx[w];
+        return '<li><button type="button" class="dropdown__item' + (on ? ' is-active' : '') + '" role="option" aria-selected="' + on + '" data-ctx="' + esc(o[0]) + '">' +
+          '<svg class="lexicon-icon dropdown__item-icon" aria-hidden="true"' + (on ? '' : ' style="visibility: hidden;"') + '><use href="#check"></use></svg>' +
+          '<span class="dropdown__item-text">' + esc(o[0]) + '</span>' + (o[1] ? '<span class="dropdown__item-meta">' + esc(o[1]) + '</span>' : '') + '</button></li>';
+      }).join('') + '</ul></div>' + (single ? '</li></ol>' : svg('slash', 'cms-breadcrumb__sep') + '</li><li class="cms-breadcrumb__item" aria-current="page"><span>' + esc(name) + '</span></li></ol>');
+  }
+
+  // ── FDS toolbar: Filter and Order pickers, as in the kit's Item Selector ──
+  function picker(id, iconId, text, opts, cur) {
+    return '<div class="picker js-picker" id="' + id + '"><button type="button" class="btn btn--sm btn--borderless picker__trigger" aria-haspopup="listbox" aria-expanded="false">' +
+      svg(iconId) + (text ? '<span class="picker__trigger-text">' + text + '</span>' : '') + svg('caret-bottom') + '</button><ul class="dropdown" role="listbox" aria-label="' + (text || 'View') + '">' +
+      opts.map(function (o, k) { var on = typeof cur === 'function' ? cur(o[0]) : o[0] === cur;
+        if (o[0] === '#') return (k ? '<li class="dropdown__divider" role="separator"></li>' : '') + '<li class="dropdown__group-title" role="presentation">' + esc(o[1]) + '</li>';
+        return '<li><button type="button" class="dropdown__item' + (on ? ' is-active' : '') + '" role="option" aria-selected="' + on + '" data-opt="' + o[0] + '">' +
+          '<svg class="lexicon-icon dropdown__item-icon" aria-hidden="true"' + (on ? '' : ' style="visibility: hidden;"') + '><use href="#check"></use></svg><span class="dropdown__item-text">' + o[1] + '</span></button></li>';
+      }).join('') + '</ul></div>';
+  }
+  function filters() {
+    // Filter: status, plus the type's own subtypes (structures, file types, object definitions, fragment sets)
+    var t = TYPE[view], fopts = STATUS.map(function (o) { return ['st:' + o[0], o[1]]; });
+    if (t && t.extra) {
+      var subs = []; ITEMS.forEach(function (it) { if (it.type === view && subs.indexOf(it.extra) < 0) subs.push(it.extra); });
+      fopts = [['#', 'Status']].concat(fopts, [['#', t.extra], ['sub:all', 'All']], subs.sort().map(function (x) { return ['sub:' + x, x]; }));
+    }
+    var picks = function (v) { return v.indexOf('st:') === 0 ? v.slice(3) === status : v.slice(4) === sub; };
+    $('lsFilters').innerHTML = '<label class="checkbox"><input type="checkbox" class="checkbox__input" id="lsAll"><span class="checkbox__box">' +
+      svg('check-small', 'checkbox__icon checkbox__icon--check') + svg('hr', 'checkbox__icon checkbox__icon--hr') + '</span></label>' +
+      '<span class="management-toolbar__count" id="lsCount" hidden></span><button class="btn btn--borderless btn--sm" type="button" id="lsClearList" hidden>Clear</button><button class="btn btn--borderless btn--sm" type="button" id="lsSelectAll" hidden>Select All</button>' +
+      '<span id="lsDefault" style="display: contents">' + picker('statusPicker', 'filter', 'Filter', fopts, picks) +
+      picker('orderPicker', 'order-list-down', 'Order', ORDER, order) + '</span>';
+    $('lsView').innerHTML = picker('viewPicker', mode === 'table' ? 'table' : 'cards2', '', [['table', 'Table'], ['cards', 'Cards']], mode).replace('picker__trigger"', 'picker__trigger" aria-label="View: ' + (mode === 'table' ? 'Table' : 'Cards') + '"');
+  }
+  function pagination(count) {
+    return '<nav class="pagination" aria-label="Pagination"><button class="pagination__size btn btn--borderless btn--sm" type="button">20 Entries ' + svg('caret-bottom') + '</button>' +
+      '<span class="pagination__summary">Showing 1 to ' + Math.min(20, count) + ' of ' + count + ' entries.</span><ul class="pagination__pages">' +
+      '<li><button class="pagination__btn" type="button" aria-label="Previous" disabled>' + svg('angle-left') + '</button></li>' +
+      '<li><button class="pagination__btn is-active" aria-current="page" type="button">1</button></li>' + (count > 20 ? '<li><button class="pagination__btn" type="button">2</button></li>' : '') +
+      '<li><button class="pagination__btn" type="button" aria-label="Next"' + (count > 20 ? '' : ' disabled') + '>' + svg('angle-right') + '</button></li></ul></nav>';
+  }
+
+  // ── The list ──
+  function list() {
+    var rows = visible(), showType = view === 'all' || view === 'selected', w = where();
+    $('lsQ').placeholder = view === 'all' ? 'Search all types' : view === 'selected' ? 'Search selected items' : 'Search ' + TYPE[view].name.toLowerCase();
+    var total = rows.length, free = rows.filter(function (it) { return !blocked(it); });
+    $('lsQClear').hidden = !q;
+    $('lsResults').hidden = !q.trim();
+    if (q.trim()) $('lsResults').innerHTML = '<span class="management-toolbar__results-text">' + plural(total, 'result', 'results') + ' found for <strong>"' + esc(q.trim()) + '"</strong> in ' +
+      esc(view === 'selected' ? 'Selected' : ctx[w]) + '</span><button class="management-toolbar__results-clear" type="button" data-qclear>Clear</button>';
+    if (!total) {
+      var canWiden = view !== 'all' && view !== 'selected' && (q || ctx[w] !== START[w]);
+      $('lsScroll').innerHTML = '<div class="empty-state empty-state--sm ls-empty"><div class="empty-state__media"><img src="../illustrations/illustration-satellite-color.svg" alt=""></div>' +
+        '<h3 class="empty-state__title">' + (view === 'selected' ? 'Nothing selected yet' : 'No items found') + '</h3>' +
+        '<p class="empty-state__text">' + (view === 'selected' ? 'Pick items of any type. They stay selected while you move between types.' : q ? 'Nothing matches “' + esc(q) + '” here.' : 'There are no items of this type here.') + '</p>' +
+        ((single ? ctx[w] !== START[w] : canWiden) ? '<button class="btn btn--secondary btn--sm" type="button" data-widen>Search ' + (single ? START[w] : 'All Types and Locations') + '</button>' : '') + '</div>';
+      syncAll([]); return;
+    }
+    var allOn = free.length && free.every(function (it) { return sel[it.id]; }), someOn = free.some(function (it) { return sel[it.id]; });
+    var t1 = TYPE[view], extra = t1 && t1.extra, showType = !t1, locHead = LOC_HEAD[view === 'selected' ? 'any' : w];
+    var note = function (off) { return off ? '<span class="label label--sm ' + (off === 'In This Launch' ? 'label--info' : 'label--warning') + '"' + (off === 'Staging Is On' ? ' title="Items of a site with staging on cannot be added to a launch."' : '') + '>' + off + '</span>' : ''; };
+    var check = function (it, off, on, cls) { return '<label class="checkbox' + (cls || '') + '"><input type="checkbox" class="checkbox__input" data-pick="' + it.id + '" aria-label="' + esc(it.title) + (off ? ', ' + off.toLowerCase() : '') + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '><span class="checkbox__box">' + svg('check-small', 'checkbox__icon checkbox__icon--check') + '</span></label>'; };
+    var sortTh = function (label, key) { var on = order === key;
+      return '<th' + (key === 'modified' ? ' class="ls-hide-sm"' : '') + ' aria-sort="' + (on ? (key === 'title' ? 'ascending' : 'descending') : 'none') + '"><button class="fds-sort" type="button" data-sort="' + key + '">' + label + svg(on ? (key === 'title' ? 'order-arrow-up' : 'order-arrow-down') : 'order-arrow') + '</button></th>'; };
+    var html;
+    if (mode === 'cards') {
+      html = '<div class="ls-grid">' + rows.map(function (it) {
+        var t = TYPE[it.type], off = blocked(it), on = !!sel[it.id] || off === 'In This Launch';
+        return '<article class="card ls-card' + (sel[it.id] ? ' is-selected' : '') + (off ? ' is-off' : '') + '" data-id="' + it.id + '">' + check(it, off, on, ' card__select') +
+          '<div class="card__media">' + assetIcon(it) + '<span class="sticker sticker--md sticker--outline sticker--' + t.sticker + ' ls-card__sticker" aria-hidden="true">' + svg(t.icon) + '</span></div>' +
+          '<div class="card__body"><h3 class="card__title">' + esc(it.title) + '</h3><p class="card__subtitle">' + esc((t.extra ? it.extra : showType ? t.name : '') + (t.extra || showType ? ' · ' : '') + it.loc) + '</p>' + note(off) + '</div></article>';
+      }).join('') + '</div>';
+    } else {
+      var head = '<tr><th class="table__cell--gutter"><span class="ls-sr">Select</span></th>' + sortTh('Title', 'title') + (showType ? '<th>Type</th>' : '') + (extra ? '<th>' + extra + '</th>' : '') +
+        '<th class="ls-hide-sm">' + locHead + '</th>' + sortTh('Modified', 'modified') + '<th><span class="ls-sr">Notes</span></th></tr>';
+      html = '<table class="table fds-table ls-table"><thead>' + head + '</thead><tbody>' + rows.map(function (it) {
+        var t = TYPE[it.type], off = blocked(it), on = !!sel[it.id] || off === 'In This Launch';
+        return '<tr data-id="' + it.id + '"' + (off ? ' class="is-off"' : sel[it.id] ? ' class="is-selected"' : '') + '><td class="table__cell--gutter">' + check(it, off, on) + '</td>' +
+          '<td><span class="fds-title">' + assetIcon(it) + '<span class="fds-title__name">' + esc(it.title) + '</span></span></td>' +
+          (showType ? '<td>' + esc(t.name) + '</td>' : '') + (extra ? '<td>' + esc(it.extra) + '</td>' : '') +
+          '<td class="ls-hide-sm">' + esc(it.loc) + '</td><td class="ls-hide-sm">' + esc(it.mod) + '</td><td class="ls-row-note">' + note(off) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    $('lsScroll').innerHTML = html + '<div class="ls-pagination">' + pagination(total) + '</div>';
+    syncAll(free);
+  }
+  // The toolbar checkbox selects every item that can be added in the current list
+  function syncAll(free) {
+    var on = free.filter(function (it) { return sel[it.id]; }).length, all = $('lsAll');
+    all.disabled = !free.length; all.checked = !!on && on === free.length; all.indeterminate = on > 0 && on < free.length;
+    all.setAttribute('aria-label', 'Select all ' + free.length + ' items in this list');
+    all.closest('.checkbox').classList.toggle('is-indeterminate', all.indeterminate);
+    // As in DXP's ItemSelectorModal (frontend-data-set with showNavBarWhenSelected): a selection does not turn the bar
+    // to its active state. Filter, Order, search and view stay, the selection survives searches and filters,
+    // and the count lives in the footer and the Selected view.
+    $('lsToolbar').classList.remove('management-toolbar--active');
+    $('lsCount').hidden = $('lsClearList').hidden = $('lsSelectAll').hidden = true;
+    $('lsDefault').hidden = false;
+  }
+
+  function footer() {
+    var n = picked().length, room = LIMIT - inLaunch.length;
+    $('lsSelInfo').textContent = n ? plural(n, 'item', 'items') + ' selected' + (n > room ? ' (only ' + room + ' fit)' : '') : 'No items selected';
+    $('lsClear').hidden = !n;
+    $('lsFooter').classList.toggle('is-active-selection', !!n);
+    $('lsAdd').disabled = !n || n > room;
+    $('lsAdd').textContent = n ? 'Add ' + plural(n, 'Item', 'Items') : 'Add';
+  }
+  function render() { rail(); crumbs(); filters(); list(); footer(); }
+
+  // ── Open and close ──
+  // Without a type: every type, with the side navigation (option A). With a type: only that one (option B)
+  function openSel(from, type) {
+    opener = from; sel = {}; view = type || 'all'; single = !!type;
+    $('rail').hidden = single; $('lsDialog').classList.toggle('is-single', single);
+    $('lsTitle').textContent = 'Add ' + (single ? TYPE[type].name + ' ' : '') + 'to Halloween Campaign'; q = ''; $('lsQ').value = ''; status = 'all'; order = 'modified'; sub = 'all';
+    ctx = Object.assign({}, START); mode = 'table';
+    render(); $('overlay').hidden = false; $('lsDialog').focus(); // focus the dialog itself, not the search
+  }
+  function closeSel() { $('overlay').hidden = true; (opener && opener.offsetParent ? opener : $('addTop')).focus(); }
+
+  // ── The two ways to add ──
+  // A: Add opens the Item Selector, whose rail switches types.
+  // B: Add is a dropdown (Dropdown proposal, DXP: Add to Launch) and each option opens the Item Selector for that type only.
+  var way = 'a';
+  var WAYS = { a: 'Add opens one Item Selector with every type.', b: 'Add opens a menu of types. Each one opens an Item Selector for that type only.' };
+  var typeMenu = GROUPS.map(function (g) {
+    return '<li role="none"><div class="dropdown__group-title" aria-hidden="true">' + g + '</div><ul role="group" aria-label="' + g + '" style="list-style: none; margin: 0; padding: 0;">' +
+      TYPES.filter(function (t) { return t.group === g; }).map(function (t) {
+        return '<li role="none"><button class="dropdown__item" role="menuitem" type="button" tabindex="-1" data-type="' + t.id + '">' + svg(t.icon, 'dropdown__item-icon') + '<span class="dropdown__item-text">' + t.name + '</span></button></li>';
+      }).join('') + '</ul></li>';
+  }).join('');
+  function setWay(w) {
+    way = w; closeMenus();
+    document.querySelectorAll('[data-way]').forEach(function (b) { var on = b.dataset.way === w; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on); });
+    $('protoText').textContent = WAYS[w];
+    document.querySelectorAll('[data-add]').forEach(function (b) {
+      b.innerHTML = 'Add' + (w === 'b' ? svg('caret-bottom') : '');
+      b.setAttribute('aria-haspopup', w === 'b' ? 'menu' : 'dialog');
+      if (w === 'b') b.setAttribute('aria-expanded', 'false'); else b.removeAttribute('aria-expanded');
+      b.nextElementSibling.innerHTML = w === 'b' ? typeMenu : '';
+    });
+  }
+  $('protoOptions').onclick = function (e) { var b = e.target.closest('[data-way]'); if (b) { setWay(b.dataset.way); history.replaceState(null, '', '#' + way); } };
+  document.querySelectorAll('[data-add]').forEach(function (b) {
+    var m = b.parentNode, ul = b.nextElementSibling;
+    b.onclick = function (e) {
+      if (way === 'a') return openSel(b);
+      var open = !m.classList.contains('is-open'); closeMenus(m);
+      m.classList.remove('is-up'); m.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open);
+      if (!open) return;
+      var r = b.getBoundingClientRect(); m.classList.toggle('is-up', r.bottom + ul.offsetHeight + 8 > innerHeight && r.top > ul.offsetHeight + 8);
+      (e.detail ? ul : ul.querySelector('.dropdown__item')).focus(); // keyboard: first option; mouse: the menu, with no ring
+    };
+    ul.onclick = function (e) { var o = e.target.closest('[data-type]'); if (o) { closeMenus(); openSel(b, o.dataset.type); } };
+  });
+  $('lsClose').onclick = $('lsCancel').onclick = closeSel;
+
+  $('lsAdd').onclick = function () {
+    var ids = picked(); inLaunch = inLaunch.concat(ids); launch(); closeSel();
+    toast(plural(ids.length, 'item was', 'items were') + ' added to Halloween Campaign.');
+  };
+  $('lsClear').onclick = function () { sel = {}; render(); $('lsQ').focus(); };
+
+  // ── Interactions inside the selector ──
+  $('rail').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-view]'); if (!b) return;
+    view = b.dataset.view; sub = 'all'; render();
+    var again = $('rail').querySelector('[data-view="' + view + '"]'); if (again) again.focus();
+  });
+  $('rail').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.view) { e.preventDefault(); e.target.click(); } });
+  function clearQ() { q = ''; $('lsQ').value = ''; list(); $('lsQ').focus(); }
+  $('lsQClear').onclick = clearQ;
+  $('lsResults').addEventListener('click', function (e) { if (e.target.closest('[data-qclear]')) clearQ(); });
+  function closePickers(except) { document.querySelectorAll('#overlay .js-picker.is-open').forEach(function (p) { if (p !== except) { p.classList.remove('is-open'); p.querySelector('button').setAttribute('aria-expanded', 'false'); } }); }
+  $('lsFilters').addEventListener('click', function (e) {
+    var b = e.target.closest('#lsClearList, #lsSelectAll'); if (!b) return;
+    var v = b.id === 'lsSelectAll'; visible().forEach(function (it) { if (!blocked(it)) sel[it.id] = v; });
+    rail(); list(); footer(); $(v ? 'lsClearList' : 'lsAll').focus();
+  });
+  $('lsFilters').addEventListener('change', function (e) {
+    if (e.target.id !== 'lsAll') return;
+    var v = e.target.checked; visible().forEach(function (it) { if (!blocked(it)) sel[it.id] = v; });
+    rail(); list(); footer(); $('lsAll').focus();
+  });
+  $('lsView').addEventListener('click', function (e) {
+    var t = e.target.closest('.picker__trigger'), o = e.target.closest('[data-opt]');
+    if (t) { var p = t.closest('.js-picker'), open = !p.classList.contains('is-open'); closePickers(p); p.classList.toggle('is-open', open); t.setAttribute('aria-expanded', open); if (open) p.querySelector('.is-active').focus(); }
+    else if (o) { mode = o.dataset.opt; filters(); list(); $('viewPicker').querySelector('.picker__trigger').focus(); }
+  });
+  $('lsFilters').addEventListener('click', function (e) {
+    var t = e.target.closest('.picker__trigger'), o = e.target.closest('[data-opt]');
+    if (t) { var p = t.closest('.js-picker'), open = !p.classList.contains('is-open'); closePickers(p); p.classList.toggle('is-open', open); t.setAttribute('aria-expanded', open); if (open) p.querySelector('.is-active').focus(); }
+    else if (o) { var id = o.closest('.js-picker').id; if (id === 'statusPicker') { var v = o.dataset.opt; if (v.indexOf('st:') === 0) status = v.slice(3); else sub = v.slice(4); } else order = o.dataset.opt; filters(); list(); $(id).querySelector('.picker__trigger').focus(); }
+  });
+  $('lsFilters').addEventListener('keydown', function (e) {
+    var p = e.target.closest('.js-picker.is-open'); if (!p) return;
+    var os = [].slice.call(p.querySelectorAll('[data-opt]')), i = os.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePickers(); p.querySelector('.picker__trigger').focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); os[(i + 1) % os.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); os[(i <= 0 ? os.length : i) - 1].focus(); }
+  });
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest('#lsFilters .js-picker, #lsView .js-picker')) closePickers($('ctxPicker')); });
+  $('lsView').addEventListener('keydown', function (e) {
+    var p = e.target.closest('.js-picker.is-open'); if (!p) return;
+    var os = [].slice.call(p.querySelectorAll('[data-opt]')), i = os.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePickers(); p.querySelector('.picker__trigger').focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); os[(i + (e.key === 'ArrowDown' ? 1 : os.length - 1)) % os.length].focus(); }
+  });
+  $('lsQ').addEventListener('input', function () { q = this.value; list(); });
+  $('lsScroll').addEventListener('change', function (e) {
+    if (!e.target.dataset.pick) return;
+    sel[e.target.dataset.pick] = e.target.checked;
+    e.target.closest('tr, .card').classList.toggle('is-selected', e.target.checked);
+    syncAll(visible().filter(function (it) { return !blocked(it); }));
+    rail(); footer();
+  });
+  $('lsScroll').addEventListener('click', function (e) {
+    if (e.target.closest('[data-widen]')) { if (single) ctx[where()] = START[where()]; else { view = 'all'; ctx.any = START.any; } render(); $('lsQ').focus(); return; }
+    var srt = e.target.closest('[data-sort]'); if (srt) { order = srt.dataset.sort; filters(); list(); $('lsScroll').querySelector('[data-sort="' + order + '"]').focus(); return; }
+    var tr = e.target.closest('tbody tr, .ls-card'); if (!tr || e.target.closest('label, input') || tr.classList.contains('is-off')) return;
+    var cb = tr.querySelector('[data-pick]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  // Location picker
+  $('lsCrumbs').addEventListener('click', function (e) {
+    var p = $('ctxPicker'), t = e.target.closest('.ls-ctx'), o = e.target.closest('[data-ctx]');
+    if (t) { var open = !p.classList.contains('is-open'); p.classList.toggle('is-open', open); t.setAttribute('aria-expanded', open); if (open) (p.querySelector('.is-active') || p.querySelector('[data-ctx]')).focus(); }
+    else if (o) { ctx[where()] = o.dataset.ctx; crumbs(); list(); footer(); $('ctxPicker').querySelector('.ls-ctx').focus(); }
+  });
+  $('lsCrumbs').addEventListener('keydown', function (e) {
+    var p = $('ctxPicker'); if (!p || !p.classList.contains('is-open')) return;
+    var os = [].slice.call(p.querySelectorAll('[data-ctx]')), i = os.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); p.classList.remove('is-open'); p.querySelector('.ls-ctx').setAttribute('aria-expanded', 'false'); p.querySelector('.ls-ctx').focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); os[(i + 1) % os.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); os[(i <= 0 ? os.length : i) - 1].focus(); }
+  });
+  document.addEventListener('mousedown', function (e) { var p = $('ctxPicker'); if (p && p.classList.contains('is-open') && !p.contains(e.target)) { p.classList.remove('is-open'); p.querySelector('.ls-ctx').setAttribute('aria-expanded', 'false'); } });
+
+  // Focus stays in the dialog; Escape closes it
+  $('overlay').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); return closeSel(); }
+    if (e.key !== 'Tab') return;
+    var f = [].filter.call(this.querySelectorAll('button, input'), function (x) { return !x.disabled && x.offsetParent && x.tabIndex > -1; });
+    if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === $('lsDialog'))) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+
+  // ── Launch page ──
+  var AUTHORS = [['Ana Ruiz', 'img/launch-author-1.jpg'], ['Tom Becker', 'img/launch-author-4.jpg'], ['Lucía Gómez', 'img/launch-author-3.jpg'], ['Omar Haddad', 'img/launch-author-2.jpg']];
+  var SITE_IMG = { 'Main Site': 'img/launch-site-1.jpg', 'Retail Store': 'img/launch-site-2.jpg', 'Careers': 'img/launch-site-3.jpg' };
+  function source(loc) {
+    if (SITE_IMG[loc]) return '<span class="sticker sticker--circle" aria-hidden="true"><img src="' + SITE_IMG[loc] + '" alt=""></span>';
+    return '<span class="sticker sticker--outline sticker--' + (SRC_COLOR[loc] || 'secondary') + '" aria-hidden="true">' + esc(loc.charAt(0)) + '</span>';
+  }
+  var SRC_COLOR = { 'Marketing': 'info', 'Brand Assets': 'success', 'Global': 'secondary', 'Main Site': 'primary', 'Retail Store': 'warning', 'Careers': 'danger', 'Company': 'secondary' };
+  var MONTH_NUM = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  var TYPE_LABEL = { pages: 'Content Page', menus: 'Navigation Menu', fragments: 'Fragment' };
+  var lpSel = {};
+  function num(id) { return parseInt(id.split('-').pop(), 10); }
+  function typeLabel(it) { return TYPE_LABEL[it.type] || it.extra || TYPE[it.type].name; }
+  function author(it) { return AUTHORS[num(it.id) % AUTHORS.length]; }
+  function stamp(it) { var m = it.mod.split(' '), n = num(it.id); return MONTH_NUM[m[0]] + '/' + m[1] + '/2026, ' + (1 + n % 11) + ':' + String(10 + (n * 7) % 50) + ' PM'; }
+  // Items that were already approved show Ready to Publish; the rest stay Draft until approved
+  function ready(it) { return num(it.id) % 3 === 0; }
+  function launch() {
+    var has = inLaunch.length;
+    inLaunch.forEach(function (id) { if (!(id in lpSel)) lpSel[id] = false; });
+    $('launchEmpty').hidden = !!has; $('launchList').hidden = !has; $('launchAll').disabled = !has;
+    $('previewBtn').disabled = $('publishBtn').disabled = $('publishMore').disabled = !has;
+    var rows = shown(), n = rows.length, lq = lpQ.trim();
+    $('launchSummary').textContent = n ? 'Showing 1 to ' + n + ' of ' + n + ' entries.' : 'Showing 0 entries.';
+    $('lpResults').hidden = !lq;
+    if (lq) $('lpResults').innerHTML = '<span class="management-toolbar__results-text">' + plural(n, 'result', 'results') + ' found for <strong>"' + esc(lq) + '"</strong></span><button class="management-toolbar__results-clear" type="button" id="lpQClear">Clear</button>';
+    $('launchRows').innerHTML = (n ? '' : '<tr class="lp-empty-row"><td colspan="8">No results found.</td></tr>') + rows.map(function (id) {
+      var it = BY_ID[id], a = author(it), on = !!lpSel[id], r = ready(it);
+      return '<tr data-id="' + id + '"' + (on ? ' class="is-selected"' : '') + '>' +
+        '<td class="table__cell--gutter"><label class="checkbox"><input type="checkbox" class="checkbox__input" data-lp="' + id + '" aria-label="' + esc(it.title) + '"' + (on ? ' checked' : '') + '><span class="checkbox__box">' + svg('check-small', 'checkbox__icon checkbox__icon--check') + '</span></label></td>' +
+        '<td class="lp-title"><span class="fds-title">' + assetIcon(it) + '<a href="#" data-view-item>' + esc(it.title) + '</a></span></td>' +
+        '<td>' + esc(typeLabel(it)) + '</td>' +
+        '<td class="ls-hide-sm"><span class="lp-person"><span class="sticker sticker--circle" aria-hidden="true"><img src="' + a[1] + '" alt=""></span>' + esc(a[0]) + '</span></td>' +
+        '<td class="ls-hide-sm"><span class="lp-person">' + source(it.loc) + esc(it.loc) + '</span></td>' +
+        '<td class="ls-hide-sm">' + stamp(it) + '</td>' +
+        '<td><span class="label ' + (r ? 'label--success' : 'label--secondary') + '">' + (r ? 'Ready to Publish' : 'Draft') + '</span></td>' +
+        '<td class="lp-cell-action"><button class="btn btn--borderless btn--sm btn--icon" type="button" data-rowmenu aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' + esc(it.title) + '">' + svg('ellipsis-v') + '</button></td></tr>';
+    }).join('');
+    lpSync();
+  }
+  // Launch search: title, type, author and source
+  var lpQ = '';
+  function shown() {
+    var f = fold(lpQ.trim()); if (!f) return inLaunch.slice();
+    return inLaunch.filter(function (id) { var it = BY_ID[id]; return fold([it.title, typeLabel(it), author(it)[0], it.loc].join(' ')).indexOf(f) > -1; });
+  }
+  // Selection and search together, as the DXP data set does it (frontend-data-set ManagementBar):
+  // - a selection turns the bar to its active state: count, Clear, Select All and bulk actions replace Filter,
+  //   Order, search, view and Add, so the search cannot change while items are selected;
+  // - the results bar stays, so the active search is still visible, but its Clear is disabled until the selection is cleared;
+  // - the select-all checkbox and Select All act on the rows the search shows.
+  function lpSync() {
+    var rows = shown(), on = rows.filter(function (id) { return lpSel[id]; }).length, total = rows.length;
+    var all = total && on === total, some = on && !all, active = on > 0;
+    [$('lpAll'), $('launchAll')].forEach(function (c) { c.disabled = !total; c.checked = !!all; c.indeterminate = !!some; c.closest('.checkbox').classList.toggle('is-indeterminate', !!some); });
+    $('lpToolbar').classList.toggle('management-toolbar--active', active);
+    $('lpDefault').hidden = active;
+    $('lpCount').hidden = $('lpClear').hidden = $('lpSpacer').hidden = $('lpBulkRemove').hidden = !active;
+    $('lpSelectAll').hidden = !active || all;
+    $('lpCount').textContent = on + ' of ' + total + ' items selected';
+    var qc = $('lpQClear'); if (qc) qc.disabled = active;
+  }
+  function lpSetAll(v) { shown().forEach(function (id) { lpSel[id] = v; }); launch(); }
+  $('lpQ').addEventListener('input', function () { lpQ = this.value; launch(); });
+  $('lpResults').addEventListener('click', function (e) { if (e.target.id === 'lpQClear' && !e.target.disabled) { lpQ = ''; $('lpQ').value = ''; launch(); $('lpQ').focus(); } });
+  $('lpClear').onclick = function () { lpSetAll(false); $('launchAll').focus(); };
+  $('lpSelectAll').onclick = function () { lpSetAll(true); $('lpClear').focus(); };
+  $('lpBulkRemove').onclick = function () {
+    var ids = inLaunch.filter(function (id) { return lpSel[id]; });
+    inLaunch = inLaunch.filter(function (id) { return !lpSel[id]; }); ids.forEach(function (id) { delete lpSel[id]; });
+    launch(); toast(plural(ids.length, 'item was', 'items were') + ' removed from Halloween Campaign.');
+    (inLaunch.length ? $('launchAll') : $('addEmpty')).focus();
+  };
+  $('lpAll').onchange = function () { lpSetAll(this.checked); $('lpAll').focus(); };
+  $('launchAll').onchange = function () { lpSetAll(this.checked); $('launchAll').focus(); };
+  $('launchRows').addEventListener('change', function (e) {
+    var id = e.target.dataset.lp; if (!id) return;
+    lpSel[id] = e.target.checked; e.target.closest('tr').classList.toggle('is-selected', e.target.checked); lpSync();
+  });
+
+  // Page menus (Publish options, launch kebab, Add by type) and the floating row menu
+  var rowFor = null, rowBtn = null;
+  function closeMenus(except) {
+    document.querySelectorAll('.lp-menu.is-open').forEach(function (m) { if (m !== except) { m.classList.remove('is-open'); var t = m.querySelector('[aria-expanded]'); if (t) t.setAttribute('aria-expanded', 'false'); } });
+    if (rowBtn) { $('rowMenu').hidden = true; rowBtn.setAttribute('aria-expanded', 'false'); rowBtn = null; }
+  }
+  document.querySelectorAll('.launch-header [data-menu]').forEach(function (b) {
+    b.onclick = function () { var m = b.closest('.lp-menu'), open = !m.classList.contains('is-open'); closeMenus(m); m.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); if (open) m.querySelector('.dropdown__item').focus(); };
+  });
+  $('launchRows').addEventListener('click', function (e) {
+    if (e.target.closest('[data-view-item]')) { e.preventDefault(); return; }
+    var b = e.target.closest('[data-rowmenu]'); if (!b) return;
+    var again = rowBtn === b; closeMenus(); if (again) return;
+    rowFor = b.closest('tr').dataset.id; rowBtn = b; b.setAttribute('aria-expanded', 'true');
+    var m = $('rowMenu'), r = b.getBoundingClientRect(); m.hidden = false;
+    var below = r.bottom + m.offsetHeight + 8 < window.innerHeight;
+    m.style.top = (below ? r.bottom + 4 : r.top - m.offsetHeight - 4) + 'px';
+    m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+    m.querySelector('.dropdown__item').focus();
+  });
+  $('rowMenu').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-row]'); if (!b) return;
+    var id = rowFor, it = BY_ID[id]; closeMenus();
+    if (b.dataset.row === 'remove') {
+      inLaunch = inLaunch.filter(function (x) { return x !== id; }); delete lpSel[id]; launch();
+      toast('"' + it.title + '" was removed from Halloween Campaign.');
+      (inLaunch.length ? $('launchRows').querySelector('[data-rowmenu]') : $('addEmpty')).focus();
+    } else { $('launchRows').querySelector('tr[data-id="' + id + '"] [data-rowmenu]').focus(); }
+  });
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest('.lp-menu, #rowMenu, [data-rowmenu]')) closeMenus(); });
+  document.addEventListener('keydown', function (e) {
+    var m = e.target.closest('.lp-menu.is-open, #rowMenu'); if (!m) return;
+    var os = [].slice.call(m.querySelectorAll('.dropdown__item')), i = os.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); var back = m.id === 'rowMenu' ? rowBtn : m.querySelector('[aria-expanded]'); closeMenus(); if (back) back.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); os[(i + 1) % os.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); os[(i <= 0 ? os.length : i) - 1].focus(); }
+    else if (e.key === 'Tab') closeMenus();
+  });
+  window.addEventListener('scroll', function () { if (rowBtn) closeMenus(); }, true);
+
+  var tid;
+  function toast(msg) { $('toastText').textContent = msg; $('toast').hidden = false; clearTimeout(tid); tid = setTimeout(function () { $('toast').hidden = true; }, 6000); }
+  $('toastClose').onclick = function () { clearTimeout(tid); $('toast').hidden = true; };
+
+  launch();
+  // #a or #b picks the option; add -filled to start with items, as in #b-filled
+  var hash = location.hash.slice(1).split('-');
+  setWay(hash.indexOf('b') > -1 ? 'b' : 'a');
+  if (hash.indexOf('filled') > -1) { inLaunch = ['pages', 'files', 'content'].map(function (ty) { return ITEMS.filter(function (it) { return it.type === ty; })[0].id; }); launch(); }
+})();
+</script>
+</body>
+</html>
