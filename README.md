@@ -5,7 +5,16 @@ HTML prototypes for Liferay Launches that compare two ways to add items to a lau
 - **A: Item Selector.** Add opens one Item Selector with every type and a side navigation to switch between them.
 - **B: Dropdown First.** Add opens a menu of types. Each one opens an Item Selector for that type only, with no side navigation.
 
-## Open it
+## Preview
+
+**[Open the prototype](https://antjimcor.github.io/launch-item-selector/)**
+
+| A: Item Selector | B: Dropdown First |
+| --- | --- |
+| [![Item Selector with a side navigation of types and two items selected](preview/option-a.jpg)](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#a) | [![Launch page with the Add menu open, showing the types in three groups](preview/option-b.jpg)](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#b) |
+| [Empty launch](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#a) · [With items](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#a-filled) | [Empty launch](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#b) · [With items](https://antjimcor.github.io/launch-item-selector/prototypes/launch-add-options.html#b-filled) |
+
+## Run it locally
 
 No build and no server. Clone or download the repository and open `index.html`.
 
